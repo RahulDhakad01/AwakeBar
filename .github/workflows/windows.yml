@@ -28,7 +28,7 @@ jobs:
         run: |
           $p = Start-Process out/app/AwakeBar.exe -ArgumentList '--render','out/shots' -PassThru
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "render hung" }
-          if ($p.ExitCode -ne 0) { throw "render failed" }
+          if ($p.ExitCode -ne 0) { Get-Content out/shots/error.txt -ErrorAction SilentlyContinue; throw "render failed" }
       - name: Build installer
         shell: pwsh
         run: |
@@ -70,4 +70,4 @@ jobs:
             out/*.exe
             out/*.zip
             out/*.txt
-            out/shots/*.png
+            out/shots/*

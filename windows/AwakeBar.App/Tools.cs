@@ -112,6 +112,12 @@ internal static class Tools
     {
         var folder = Argument(args, "--render") ?? "shots";
         Directory.CreateDirectory(folder);
+        try { RenderAll(folder); return 0; }
+        catch (Exception e) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.ToString()); return 1; }
+    }
+
+    private static void RenderAll(string folder)
+    {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         foreach (var dark in new[] { false, true })
         {
@@ -140,7 +146,6 @@ internal static class Tools
             window.Close();
         }
         app.Shutdown();
-        return 0;
     }
 
     private static void Save(Window window, string path, double scale)
