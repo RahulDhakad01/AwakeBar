@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fx = NSVisualEffectView()
         fx.material = .popover; fx.state = .active; fx.blendingMode = .behindWindow
         fx.wantsLayer = true
-        fx.layer?.cornerRadius = 22; fx.layer?.masksToBounds = true
+        fx.layer?.cornerRadius = 14; fx.layer?.masksToBounds = true
         fx.layer?.borderWidth = 0.5; fx.layer?.borderColor = NSColor.separatorColor.cgColor
         host.translatesAutoresizingMaskIntoConstraints = false
         fx.addSubview(host)
@@ -70,10 +70,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let height = max(300, min(612, top - vf.minY - 12))             // never taller than the space below it
         var x = bw.frame.midX - width / 2
         x = min(max(x, vf.minX + 8), vf.maxX - width - 8)               // never off the left/right edge
-        host.rootView = AnyView(PopoverRoot(engine: engine, height: height))   // fresh state: Controls tab
+        // The panel shrinks or grows to fit its content; its top edge stays under the menu-bar icon.
+        host.rootView = AnyView(PopoverRoot(engine: engine, height: height, onHeight: { [weak self] fitted in
+            DispatchQueue.main.async {
+                self?.panel.setFrame(NSRect(x: x, y: top - fitted, width: width, height: fitted), display: true)
+                self?.panel.invalidateShadow()
+            }
+        }))
         panel.setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: true)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(nil)                       // no focus ring on the first button
         NSAnimationContext.runAnimationGroup { $0.duration = 0.12; panel.animator().alphaValue = 1 }
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.hidePanel() }
     }
@@ -121,6 +128,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--render"), i + 1 < CommandLine
         win.contentView = host
         win.orderFrontRegardless()
         for _ in 0..<6 { RunLoop.current.run(until: Date().addingTimeInterval(0.15)) }
+        let fit = host.fittingSize.height
+        if fit > 100 && fit < height { win.setContentSize(NSSize(width: 300, height: fit)); for _ in 0..<3 { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) } }
         host.layoutSubtreeIfNeeded()
         if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: rep)

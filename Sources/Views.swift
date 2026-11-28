@@ -15,23 +15,16 @@ extension Color {
     }
 }
 enum Theme {
-    static let bg = Color.dyn(0xF1ECFC, 0x15121D)
-    static let card = Color.dyn(0xFFFFFF, 0x221D2F)
-    static let text = Color.dyn(0x17131F, 0xF5F3FB)
-    static let muted = Color.dyn(0x58516B, 0xBEB7D1)
-    static let ink = Color.dyn(0x17131F, 0xF5F3FB)          // selected pills and primary button
-    static let onInk = Color.dyn(0xFFFFFF, 0x17131F)
-    static let hero = Color.dyn(0xD8C3F7, 0xCDB5F5)
-    static let onHero = Color(nsColor: NSColor(hex: 0x17131F))
-    static let iconTile = Color.dyn(0xECE6FD, 0x342A52)
-    static let icon = Color.dyn(0x4B32C3, 0xCBBBFF)
-    static let yellow = Color.dyn(0xFDEBB0, 0x473D1E)
-    static let peach = Color.dyn(0xFBD8C8, 0x4B3025)
-    static let mint = Color.dyn(0xCBEBE1, 0x1E423A)
-    static let blue = Color.dyn(0xD4E7FC, 0x203553)
-    static let pink = Color.dyn(0xF3D5E4, 0x48273B)
-    static let lilac = Color.dyn(0xE3D6FA, 0x372A55)
+    static let bg = Color.dyn(0xF2F2F7, 0x1C1C1E)           // Apple grouped background
+    static let card = Color.dyn(0xFFFFFF, 0x2C2C2E)         // secondary grouped background
+    static let fill = Color.dyn(0xE9E9EE, 0x3A3A3C)         // unselected pill
+    static let text = Color(nsColor: .labelColor)
+    static let muted = Color(nsColor: .secondaryLabelColor)
+    static let separator = Color(nsColor: .separatorColor)
+    static let accent = Color(nsColor: .systemBlue)
+    static let onAccent = Color.white
 }
+
 extension Font {
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .rounded) }
 }
@@ -41,7 +34,8 @@ struct Pill: View {
     let title: String
     var sub: String? = nil
     var symbol: String? = nil
-    let tint: Color
+    var tint: Color = Theme.text
+    var fill: Color = Theme.fill
     var height: CGFloat = 46
     var a11y: String? = nil
     let selected: Bool
@@ -50,15 +44,15 @@ struct Pill: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)) }
+                if let symbol { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundColor(selected ? Theme.onAccent : tint) }
                 Text(title).font(.ui(symbol == nil && sub != nil ? 15 : 11.5, .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 if let sub { Text(sub).font(.ui(9.5, .medium)) }
             }
             .frame(maxWidth: .infinity, minHeight: height)
-            .foregroundColor(selected ? Theme.onInk : Theme.text)
-            .background(RoundedRectangle(cornerRadius: min(16, height / 2), style: .continuous).fill(selected ? Theme.ink : tint))
-            .overlay(RoundedRectangle(cornerRadius: min(16, height / 2), style: .continuous)
-                .strokeBorder(Theme.text.opacity(hover && !selected ? 0.45 : 0.08), lineWidth: 1))
+            .foregroundColor(selected ? Theme.onAccent : Theme.text)
+            .background(RoundedRectangle(cornerRadius: min(10, height / 2), style: .continuous).fill(selected ? Theme.accent : fill))
+            .overlay(RoundedRectangle(cornerRadius: min(10, height / 2), style: .continuous)
+                .strokeBorder(Theme.text.opacity(hover && !selected ? 0.3 : 0), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
@@ -70,20 +64,31 @@ struct Pill: View {
 
 struct IconTile: View {
     let symbol: String
-    var size: CGFloat = 30
+    var size: CGFloat = 28
+    var color: Color = Color(nsColor: .systemBlue)
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.47, weight: .semibold))
-            .foregroundColor(Theme.icon)
+            .foregroundColor(.white)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous).fill(Theme.iconTile))
+            .background(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(color))
             .accessibilityHidden(true)
     }
 }
 
 extension View {
-    func card(_ radius: CGFloat = 20) -> some View {
+    func card(_ radius: CGFloat = 12) -> some View {
         background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
+    }
+}
+
+struct HeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
+}
+extension View {
+    func measureHeight() -> some View {
+        background(GeometryReader { g in Color.clear.preference(key: HeightKey.self, value: g.size.height) })
     }
 }
 
@@ -94,6 +99,9 @@ struct PopoverRoot: View {
     @State private var tab: Tab = .controls
     var height: CGFloat = PopoverRoot.fittingHeight()
     var startTab: Tab? = nil
+    /// Called with the height the content needs (never more than `height`).
+    var onHeight: ((CGFloat) -> Void)? = nil
+    @State private var fitted: CGFloat?
 
     static let width: CGFloat = 300
     static func fittingHeight() -> CGFloat {
@@ -103,14 +111,20 @@ struct PopoverRoot: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            header.measureHeight()
             ScrollView(.vertical, showsIndicators: false) {
                 Group { if tab == .controls { MainView(engine: engine) } else { AboutView(engine: engine) } }
-                    .padding(.horizontal, 14).padding(.bottom, 10)
+                    .padding(.horizontal, 14).padding(.bottom, 2)
+                    .measureHeight()
             }
-            navBar
+            navBar.measureHeight()
         }
-        .frame(width: Self.width, height: height)
+        .frame(width: Self.width, height: fitted ?? height)
+        .onPreferenceChange(HeightKey.self) { total in
+            guard total > 0 else { return }
+            let wanted = min(ceil(total), height)
+            if fitted != wanted { fitted = wanted; onHeight?(wanted) }
+        }
         .foregroundColor(Theme.text)
         .background(Theme.bg)
         .onAppear { if let t = startTab { tab = t } }
@@ -118,24 +132,24 @@ struct PopoverRoot: View {
 
     var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "cup.and.saucer.fill").font(.system(size: 16, weight: .semibold)).foregroundColor(Theme.onHero)
-                .frame(width: 38, height: 38).background(Circle().fill(Theme.hero)).accessibilityHidden(true)
+            Image(systemName: "cup.and.saucer.fill").font(.system(size: 16, weight: .semibold)).foregroundColor(.white)
+                .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("AwakeBar").font(.ui(16, .bold))
                 HStack(spacing: 5) {
-                    Circle().fill(engine.isAwake ? Color.dyn(0x137A52, 0x5CE0A5) : Theme.muted).frame(width: 7, height: 7)
+                    Circle().fill(engine.isAwake ? Color(nsColor: .systemGreen) : Color(nsColor: .systemGray)).frame(width: 7, height: 7)
                     Text(engine.isAwake ? "Awake" : "Sleep allowed").font(.ui(11, .medium)).foregroundColor(Theme.muted)
                 }
                 .accessibilityElement(children: .combine)
             }
             Spacer()
             Button { NSApp.terminate(nil) } label: {
-                Image(systemName: "power").font(.system(size: 13, weight: .bold))
-                    .frame(width: 34, height: 34).background(Circle().fill(Theme.card))
+                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundColor(Theme.muted)
+                    .frame(width: 26, height: 26).background(Circle().fill(Theme.fill))
             }
             .buttonStyle(.plain).keyboardShortcut("q").help("Quit AwakeBar").accessibilityLabel("Quit AwakeBar")
         }
-        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
     }
 
     var navBar: some View {
@@ -147,31 +161,31 @@ struct PopoverRoot: View {
                         Text(t.rawValue)
                     }
                     .font(.ui(12, .bold))
-                    .padding(.horizontal, 18).padding(.vertical, 8)
-                    .foregroundColor(tab == t ? Theme.onInk : Theme.text)
-                    .background(Capsule().fill(tab == t ? Theme.ink : Color.clear))
+                    .padding(.horizontal, 18).padding(.vertical, 6)
+                    .foregroundColor(tab == t ? Theme.onAccent : Theme.text)
+                    .background(Capsule().fill(tab == t ? Theme.accent : Color.clear))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == t ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(3)
         .background(Capsule().fill(Theme.card))
-        .shadow(color: .black.opacity(0.14), radius: 8, y: 2)
-        .padding(.vertical, 8)
+        .shadow(color: .black.opacity(0.10), radius: 5, y: 1)
+        .padding(.top, 10).padding(.bottom, 10)
     }
 }
 
 struct MainView: View {
     @ObservedObject var engine: AwakeEngine
-    private let durations: [(String, String, Int, Color, String)] = [
-        ("∞", "always", 0, Theme.lilac, "No time limit"), ("30", "min", 30, Theme.pink, "30 minutes"), ("1", "hour", 60, Theme.yellow, "1 hour"),
-        ("2", "hours", 120, Theme.mint, "2 hours"), ("4", "hours", 240, Theme.blue, "4 hours"), ("8", "hours", 480, Theme.peach, "8 hours")]
-    private let modeTints: [Color] = [Theme.yellow, Theme.blue, Theme.lilac, Theme.mint]
+    private let durations: [(String, String, Int, String)] = [
+        ("∞", "always", 0, "No time limit"), ("30", "min", 30, "30 minutes"), ("1", "hour", 60, "1 hour"),
+        ("2", "hours", 120, "2 hours"), ("4", "hours", 240, "4 hours"), ("8", "hours", 480, "8 hours")]
+    private let modeTints: [Color] = [Color(nsColor: .systemOrange), Color(nsColor: .systemBlue), Color(nsColor: .systemIndigo), Color(nsColor: .systemTeal)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             if let msg = engine.message { banner(msg, dismiss: { engine.message = nil }) }
             if engine.lidModeOn && !engine.isAwake {
                 banner("Lid-closed mode is still ON, so your Mac won't sleep when closed.", dismiss: nil)
@@ -180,8 +194,8 @@ struct MainView: View {
             hero
             title("Keep awake for")
             HStack(spacing: 5) {
-                ForEach(durations, id: \.2) { big, small, minutes, tint, name in
-                    Pill(title: big, sub: small, tint: tint, height: 46, a11y: name, selected: engine.durationMinutes == minutes) {
+                ForEach(durations, id: \.2) { big, small, minutes, name in
+                    Pill(title: big, sub: small, fill: Theme.card, height: 44, a11y: name, selected: engine.durationMinutes == minutes) {
                         engine.durationMinutes = minutes
                     }
                 }
@@ -189,7 +203,7 @@ struct MainView: View {
             title("Screen")
             HStack(spacing: 6) {
                 ForEach(ScreenMode.allCases) { m in
-                    Pill(title: m.title, symbol: m.symbol, tint: modeTints[m.rawValue], height: 52, a11y: "Screen \(m.title)", selected: engine.mode == m) {
+                    Pill(title: m.title, symbol: m.symbol, tint: modeTints[m.rawValue], fill: Theme.card, height: 50, a11y: "Screen \(m.title)", selected: engine.mode == m) {
                         engine.setMode(m)
                     }
                 }
@@ -200,20 +214,20 @@ struct MainView: View {
                 Text("If the screen wakes itself").font(.ui(11, .semibold))
                 HStack(spacing: 5) {
                     ForEach(WakeBehavior.allCases) { b in
-                        Pill(title: b.title, tint: Theme.card, height: 28, selected: engine.wakeBehavior == b) { engine.wakeBehavior = b }
+                        Pill(title: b.title, fill: Theme.card, height: 28, selected: engine.wakeBehavior == b) { engine.wakeBehavior = b }
                     }
                 }
             }
             VStack(spacing: 0) {
-                row("laptopcomputer", "Lid closed", engine.lidBusy ? "Waiting for your password…" : "Asks password") {
+                row("laptopcomputer", .systemIndigo, "Lid closed", engine.lidBusy ? "Waiting for your password…" : "Asks password") {
                     toggle("Stay awake with lid closed", Binding(get: { engine.lidModeOn }, set: { engine.setLidMode($0) }))
                         .disabled(engine.lidBusy)
                 }
-                Divider().padding(.leading, 52)
-                row("battery.100.bolt", "Battery guard", nil) {
+                Divider().padding(.leading, 48)
+                row("battery.100.bolt", .systemGreen, "Battery guard", nil) {
                     HStack(spacing: 3) {
                         ForEach([0, 10, 20, 30], id: \.self) { level in
-                            Pill(title: level == 0 ? "Off" : "\(level)%", tint: Theme.iconTile, height: 24,
+                            Pill(title: level == 0 ? "Off" : "\(level)%", height: 24,
                                  a11y: level == 0 ? "Battery guard off" : "Stop below \(level) percent", selected: engine.batteryThreshold == level) {
                                 engine.batteryThreshold = level
                             }
@@ -221,8 +235,8 @@ struct MainView: View {
                     }
                     .frame(width: 122)
                 }
-                Divider().padding(.leading, 52)
-                row("power", "Open at login", nil) {
+                Divider().padding(.leading, 48)
+                row("arrow.right.circle.fill", .systemGray, "Open at login", nil) {
                     toggle("Open at login", Binding(get: { engine.launchAtLogin }, set: { engine.setLaunchAtLogin($0) }))
                 }
             }
@@ -234,24 +248,24 @@ struct MainView: View {
         let on = engine.isAwake
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(on ? "Staying\nawake" : "Keep your\nMac awake").font(.ui(19, .bold)).fixedSize(horizontal: false, vertical: true)
+                Text(on ? "Staying\nawake" : "Keep your\nMac awake").font(.ui(18, .bold)).fixedSize(horizontal: false, vertical: true)
                 TimelineView(.periodic(from: .now, by: 15)) { _ in
                     Text(on ? (engine.remainingText ?? "Until you turn it off") : "Off — sleeps normally").font(.ui(11.5, .medium))
                 }
             }
-            .foregroundColor(on ? Theme.onHero : Theme.text)
+            .foregroundColor(Theme.text)
             Spacer(minLength: 4)
             Button { engine.setAwake(!on) } label: {
                 Image(systemName: "power").font(.system(size: 21, weight: .bold))
-                    .foregroundColor(on ? .white : Theme.onInk)
-                    .frame(width: 52, height: 52)
-                    .background(Circle().fill(on ? Color(nsColor: NSColor(hex: 0x17131F)) : Theme.ink))
+                    .foregroundColor(on ? .white : Theme.muted)
+                    .frame(width: 50, height: 50)
+                    .background(Circle().fill(on ? Color(nsColor: .systemGreen) : Theme.fill))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(on ? "Turn keep awake off" : "Turn keep awake on")
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(on ? Theme.hero : Theme.card))
+        .card(14)
         .animation(.easeOut(duration: 0.18), value: on)
     }
 
@@ -260,21 +274,21 @@ struct MainView: View {
             HStack {
                 Text("Welcome 👋").font(.ui(13, .bold))
                 Spacer()
-                Button("Got it") { engine.dismissWelcome() }.buttonStyle(.plain).font(.ui(12, .bold)).foregroundColor(Theme.icon)
+                Button("Got it") { engine.dismissWelcome() }.buttonStyle(.plain).font(.ui(12, .bold)).foregroundColor(Theme.accent)
             }
             Text("No special permissions needed. Your password is asked only for lid-closed mode. Tap the round button to start.")
                 .font(.ui(11)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(12).card(16)
+        .padding(12).card()
     }
 
     func toggle(_ label: String, _ value: Binding<Bool>) -> some View {
-        Toggle(label, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color.dyn(0x4B32C3, 0x9C82FF))
+        Toggle(label, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(nsColor: .systemGreen))
     }
 
-    func row<T: View>(_ symbol: String, _ name: String, _ caption: String?, @ViewBuilder trailing: () -> T) -> some View {
+    func row<T: View>(_ symbol: String, _ color: NSColor, _ name: String, _ caption: String?, @ViewBuilder trailing: () -> T) -> some View {
         HStack(spacing: 10) {
-            IconTile(symbol: symbol)
+            IconTile(symbol: symbol, color: Color(nsColor: color))
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.ui(12.5, .semibold)).lineLimit(1).fixedSize()
                 if let caption { Text(caption).font(.ui(10)).foregroundColor(Theme.muted).lineLimit(1) }
@@ -282,11 +296,11 @@ struct MainView: View {
             Spacer(minLength: 4)
             trailing()
         }
-        .padding(.vertical, 6).padding(.horizontal, 10)
+        .padding(.vertical, 8).padding(.horizontal, 10)
     }
 
     func title(_ t: String) -> some View {
-        Text(t).font(.ui(13, .bold)).padding(.leading, 2).padding(.bottom, -3).accessibilityAddTraits(.isHeader)
+        Text(t).font(.ui(13, .bold)).padding(.leading, 2).padding(.top, 4).padding(.bottom, -2).accessibilityAddTraits(.isHeader)
     }
 
     func banner(_ text: String, dismiss: (() -> Void)?) -> some View {
@@ -297,7 +311,7 @@ struct MainView: View {
             if let dismiss { Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Dismiss") }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.peach))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .systemOrange).opacity(0.18)))
     }
 }
 
@@ -408,13 +422,18 @@ struct AboutView: View {
         return "questionmark.circle.fill"
     }
 
+    func tileColor(_ name: String) -> Color {
+        let colours: [NSColor] = [.systemBlue, .systemIndigo, .systemOrange, .systemPurple, .systemTeal, .systemPink, .systemGreen]
+        return Color(nsColor: colours[name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % colours.count])
+    }
+
     func block(_ title: String, _ rows: [(String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title).font(.ui(14, .bold)).padding(.leading, 2).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows.indices, id: \.self) { i in
                     HStack(alignment: .top, spacing: 10) {
-                        IconTile(symbol: symbol(for: rows[i].0, in: title))
+                        IconTile(symbol: symbol(for: rows[i].0, in: title), color: tileColor(rows[i].0))
                         VStack(alignment: .leading, spacing: 1) {
                             if title != "Using it from your phone" { Text(rows[i].0).font(.ui(12, .bold)) }
                             Text(.init(rows[i].1)).font(.ui(11)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
@@ -422,7 +441,7 @@ struct AboutView: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, 8).padding(.horizontal, 12)
-                    if i < rows.count - 1 { Divider().padding(.leading, 52) }
+                    if i < rows.count - 1 { Divider().padding(.leading, 48) }
                 }
             }
             .card()

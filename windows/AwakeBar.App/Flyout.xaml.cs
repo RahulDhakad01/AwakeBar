@@ -39,6 +39,33 @@ public partial class Flyout : Window
     public bool KeepOpen;
     public event Action? QuitRequested;
 
+    private double _maxHeight = 680;
+    private (int Left, int Top, int Bottom, int Width, double Scale, bool AtTop)? _anchor;
+
+    /// <summary>Where the window sits (physical pixels), so it can resize while staying beside the taskbar.</summary>
+    public void Anchor(AwakeBar.Core.Rect r, double scale, bool atTop)
+    {
+        _anchor = (r.Left, r.Top, r.Bottom, r.Width, scale, atTop);
+        _maxHeight = r.Height / scale;
+        Fit();
+    }
+
+    /// <summary>Makes the window exactly as tall as its content (scrolling only when the screen is too short).</summary>
+    public void Fit()
+    {
+        if (Content is not FrameworkElement root) return;
+        root.InvalidateMeasure();
+        root.Measure(new System.Windows.Size(Width, double.PositiveInfinity));
+        var wanted = Math.Min(Math.Ceiling(root.DesiredSize.Height), _maxHeight);
+        root.InvalidateMeasure();
+        if (wanted < 100) return;
+        Height = wanted;
+        if (_anchor is not { } a) return;
+        var pixels = (int)Math.Round(wanted * a.Scale);
+        var handle = new WindowInteropHelper(this).Handle;
+        Native.SetWindowPos(handle, new IntPtr(-1), a.Left, a.AtTop ? a.Top : a.Bottom - pixels, a.Width, pixels, 0x0010);
+    }
+
     private static readonly (string Label, string Unit, int Minutes, string Tint, string Name)[] Durations =
     {
         ("\u221E", "always", 0, "Lilac", "No time limit"), ("30", "min", 30, "Pink", "30 minutes"), ("1", "hour", 60, "Yellow", "1 hour"),
@@ -170,6 +197,7 @@ public partial class Flyout : Window
             if (AboutPage.Visibility == Visibility.Visible) BuildAbout();
         }
         finally { _refreshing = false; }
+        Fit();
     }
 
     public void ShowAbout(bool about)
@@ -178,6 +206,7 @@ public partial class Flyout : Window
         else ControlsTab.IsChecked = true;
         AboutPage.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
         ControlsPage.Visibility = about ? Visibility.Collapsed : Visibility.Visible;
+        Fit();
     }
 
     private void BuildAbout()

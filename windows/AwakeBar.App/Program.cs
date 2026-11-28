@@ -177,6 +177,7 @@ internal static class Program
         flyout.Height = r.Height / scale;
         flyout.Show();
         Native.SetWindowPos(handle, new IntPtr(-1), r.Left, r.Top, r.Width, r.Height, 0);
+        flyout.Anchor(r, scale, openAtTop);
         flyout.Activate();
         Native.SetForegroundWindow(handle);
     }
