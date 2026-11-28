@@ -23,6 +23,7 @@ public partial class Flyout : Window
     private readonly Engine _engine;
     private readonly Dictionary<int, RadioButton> _durations = new();
     private readonly Dictionary<ScreenMode, RadioButton> _modes = new();
+    private readonly Dictionary<int, RadioButton> _thresholds = new();
     private bool _refreshing;
     public DateTime LastHidden { get; private set; } = DateTime.MinValue;
     public bool AllowClose;
@@ -69,11 +70,14 @@ public partial class Flyout : Window
             ModeRow.Children.Add(button);
         }
 
-        foreach (var t in Thresholds) BatteryBox.Items.Add(t == 0 ? "Off" : $"Below {t}%");
-        BatteryBox.SelectionChanged += (_, _) =>
+        foreach (var t in Thresholds)
         {
-            if (BatteryBox.SelectedIndex >= 0) Act(() => _engine.BatteryThreshold = Thresholds[BatteryBox.SelectedIndex]);
-        };
+            var button = new RadioButton { Content = t == 0 ? "Off" : $"{t}%", Style = chip, GroupName = "battery", MinHeight = 26, FontSize = 11 };
+            AutomationProperties.SetName(button, t == 0 ? "Battery guard off" : $"Battery guard: stop below {t} percent");
+            button.Checked += (_, _) => Act(() => _engine.BatteryThreshold = t);
+            _thresholds[t] = button;
+            BatteryRow.Children.Add(button);
+        }
 
         AwakeSwitch.Click += (_, _) => Act(() => _engine.SetAwake(AwakeSwitch.IsChecked == true));
         LidSwitch.Click += (_, _) => Act(() => _engine.SetLidMode(LidSwitch.IsChecked == true));
@@ -142,7 +146,7 @@ public partial class Flyout : Window
                 _ => "Screen stays on at your usual brightness.",
             };
             BatteryNote.Visibility = _engine.OnBattery ? Visibility.Visible : Visibility.Collapsed;
-            BatteryBox.SelectedIndex = Math.Max(0, Array.IndexOf(Thresholds, _engine.BatteryThreshold));
+            if (_thresholds.TryGetValue(_engine.BatteryThreshold, out var level)) level.IsChecked = true;
             LidSwitch.IsChecked = _engine.LidModeOn;
             StartupSwitch.IsChecked = Startup.Enabled && !Startup.BlockedByWindows;
             MessageCard.Visibility = _engine.Message is null ? Visibility.Collapsed : Visibility.Visible;

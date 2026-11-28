@@ -93,7 +93,9 @@ internal static class Program
             if (flyout.IsVisible) { flyout.HideFlyout(); return; }
             // A click on the tray icon first deactivates (hides) the window; don't immediately reopen it.
             if ((DateTime.UtcNow - flyout.LastHidden).TotalMilliseconds < 250) return;
-            Show(flyout);
+            // Opening the window means you're back: don't keep showing "Off".
+            if (engine.Mode == ScreenMode.Off) engine.SetMode(ScreenMode.Normal, "You're back: screen set to Normal");
+            Show(flyout, fromTray: true);
         }
 
         platform.CoverClicked = () => app.Dispatcher.BeginInvoke(() => { engine.BlackCoverClicked(); Update(); });
@@ -133,14 +135,14 @@ internal static class Program
 
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitName);
-        var showWait = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(() => Show(flyout)), null, -1, false);
+        var showWait = ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(() => Show(flyout, fromTray: false)), null, -1, false);
         var quitWait = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => app.Dispatcher.BeginInvoke(Quit), null, -1, false);
 
         app.Startup += (_, _) =>
         {
             Update();
             if (background) return;
-            if (engine.ShowWelcome) Show(flyout);
+            if (engine.ShowWelcome) Show(flyout, fromTray: false);
             else tray.Tip("AwakeBar is running", "Click the cup next to the clock.");
         };
 
@@ -155,17 +157,21 @@ internal static class Program
         return code;
     }
 
-    private static void Show(Flyout flyout)
+    private static void Show(Flyout flyout, bool fromTray)
     {
         flyout.ShowAbout(false);
         flyout.Refresh();
         var cursor = Forms.Cursor.Position;
-        var area = Forms.Screen.FromPoint(cursor).WorkingArea;
+        var screen = fromTray ? Forms.Screen.FromPoint(cursor) : Forms.Screen.PrimaryScreen ?? Forms.Screen.FromPoint(cursor);
+        var area = screen.WorkingArea;
+        // Taskbar edge decides the side; without a tray click, use the corner by the clock.
+        var anchorX = area.Left > screen.Bounds.Left ? area.Left : fromTray ? cursor.X : area.Right;
+        var openAtTop = area.Top > screen.Bounds.Top;
         var handle = new WindowInteropHelper(flyout).EnsureHandle();
         // Move onto the target monitor first, so its scaling is the one we measure.
         Native.SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, 0x0001 | 0x0004 | 0x0010);
         var scale = Math.Max(96u, Native.GetDpiForWindow(handle)) / 96.0;
-        var r = Placement.Flyout(new Rect(area.Left, area.Top, area.Right, area.Bottom), cursor.X, cursor.Y,
+        var r = Placement.Flyout(new Rect(area.Left, area.Top, area.Right, area.Bottom), anchorX, openAtTop,
                                  (int)(340 * scale), (int)(600 * scale), (int)(12 * scale));
         flyout.Width = r.Width / scale;
         flyout.Height = r.Height / scale;

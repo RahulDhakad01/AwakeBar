@@ -78,7 +78,7 @@
                   </StackPanel>
                 </DockPanel>
                 <DockPanel Margin="0,7">
-                  <ComboBox x:Name="BatteryBox" DockPanel.Dock="Right" Width="112" AutomationProperties.Name="Battery guard"/>
+                  <UniformGrid x:Name="BatteryRow" DockPanel.Dock="Right" Rows="1" Width="188" Margin="0,0,-2,0"/>
                   <TextBlock Text="Battery guard" VerticalAlignment="Center"/>
                 </DockPanel>
                 <DockPanel Margin="0,7">

@@ -199,21 +199,21 @@ public class EngineTests
     }
 
     [Theory]
-    [InlineData(500, 1040)]    // taskbar at the bottom
-    [InlineData(500, 10)]      // taskbar at the top
-    [InlineData(5, 500)]       // taskbar on the left
-    [InlineData(1915, 1079)]   // bottom-right corner
-    public void FlyoutAlwaysStaysInsideTheWorkArea(int x, int y)
+    [InlineData(500, false)]     // taskbar at the bottom
+    [InlineData(500, true)]      // taskbar at the top
+    [InlineData(0, false)]       // taskbar on the left
+    [InlineData(1920, false)]    // bottom-right corner
+    public void FlyoutAlwaysStaysInsideTheWorkArea(int anchor, bool top)
     {
-        var work = new Rect(0, 0, 1920, 1032);
-        var r = Placement.Flyout(work, x, y, 360, 640, 12);
+        var r = Placement.Flyout(new Rect(0, 0, 1920, 1032), anchor, top, 360, 640, 12);
         Assert.True(r.Left >= 0 && r.Top >= 0 && r.Right <= 1920 && r.Bottom <= 1032);
+        Assert.Equal(top ? 12 : 1032 - 12 - 640, r.Top);
     }
 
     [Fact]
     public void FlyoutShrinksOnSmallScreens()
     {
-        var r = Placement.Flyout(new Rect(0, 0, 800, 400), 700, 399, 360, 640, 12);
+        var r = Placement.Flyout(new Rect(0, 0, 800, 400), 700, false, 360, 640, 12);
         Assert.True(r.Height <= 376 && r.Top >= 12);
     }
 
