@@ -25,7 +25,7 @@ internal static class Theme
         {
             resources["Bg"] = SystemColors.WindowBrush;
             resources["Card"] = SystemColors.WindowBrush;
-            resources["Chip"] = SystemColors.ControlBrush;
+            resources["ChipFill"] = SystemColors.ControlBrush;
             resources["ChipHover"] = SystemColors.ControlLightBrush;
             resources["Line"] = SystemColors.WindowTextBrush;
             resources["Text"] = SystemColors.WindowTextBrush;
@@ -36,7 +36,7 @@ internal static class Theme
         }
         resources["Bg"] = Solid(dark ? "#202124" : "#F7F8FA");
         resources["Card"] = Solid(dark ? "#2B2D31" : "#FFFFFF");
-        resources["Chip"] = Solid(dark ? "#34363B" : "#ECEEF2");
+        resources["ChipFill"] = Solid(dark ? "#34363B" : "#ECEEF2");
         resources["ChipHover"] = Solid(dark ? "#42454B" : "#DEE2E9");
         resources["Line"] = Solid(dark ? "#3C3F45" : "#DDE0E6");
         resources["Text"] = Solid(dark ? "#F3F4F6" : "#14181F");
