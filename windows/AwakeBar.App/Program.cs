@@ -172,7 +172,7 @@ internal static class Program
         Native.SetWindowPos(handle, IntPtr.Zero, area.Left, area.Top, 0, 0, 0x0001 | 0x0004 | 0x0010);
         var scale = Math.Max(96u, Native.GetDpiForWindow(handle)) / 96.0;
         var r = Placement.Flyout(new Rect(area.Left, area.Top, area.Right, area.Bottom), anchorX, openAtTop,
-                                 (int)(340 * scale), (int)(600 * scale), (int)(12 * scale));
+                                 (int)(340 * scale), (int)(680 * scale), (int)(12 * scale));
         flyout.Width = r.Width / scale;
         flyout.Height = r.Height / scale;
         flyout.Show();

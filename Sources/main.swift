@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fx = NSVisualEffectView()
         fx.material = .popover; fx.state = .active; fx.blendingMode = .behindWindow
         fx.wantsLayer = true
-        fx.layer?.cornerRadius = 12; fx.layer?.masksToBounds = true
+        fx.layer?.cornerRadius = 22; fx.layer?.masksToBounds = true
         fx.layer?.borderWidth = 0.5; fx.layer?.borderColor = NSColor.separatorColor.cgColor
         host.translatesAutoresizingMaskIntoConstraints = false
         fx.addSubview(host)
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let vf = screen.visibleFrame
         let width: CGFloat = 300
         let top = min(bw.frame.minY - 4, vf.maxY)                       // just under the menu-bar icon
-        let height = max(300, min(480, top - vf.minY - 12))             // never taller than the space below it
+        let height = max(300, min(612, top - vf.minY - 12))             // never taller than the space below it
         var x = bw.frame.midX - width / 2
         x = min(max(x, vf.minX + 8), vf.maxX - width - 8)               // never off the left/right edge
         host.rootView = AnyView(PopoverRoot(engine: engine, height: height))   // fresh state: Controls tab

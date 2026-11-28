@@ -21,28 +21,24 @@ internal static class Theme
 
     public static void Apply(ResourceDictionary resources, bool dark)
     {
+        string[] keys = { "Bg", "Card", "Line", "Text", "Muted", "Ink", "OnInk", "Hero", "OnHero", "IconTile", "Icon",
+                          "Yellow", "Peach", "Mint", "Blue", "Pink", "Lilac" };
         if (HighContrast)
         {
-            resources["Bg"] = SystemColors.WindowBrush;
-            resources["Card"] = SystemColors.WindowBrush;
-            resources["ChipFill"] = SystemColors.ControlBrush;
-            resources["ChipHover"] = SystemColors.ControlLightBrush;
-            resources["Line"] = SystemColors.WindowTextBrush;
-            resources["Text"] = SystemColors.WindowTextBrush;
-            resources["Muted"] = SystemColors.WindowTextBrush;
-            resources["Accent"] = SystemColors.HighlightBrush;
-            resources["OnAccent"] = SystemColors.HighlightTextBrush;
+            foreach (var key in keys) resources[key] = SystemColors.WindowBrush;
+            foreach (var key in new[] { "Line", "Text", "Muted", "Icon" }) resources[key] = SystemColors.WindowTextBrush;
+            resources["Ink"] = SystemColors.HighlightBrush;
+            resources["OnInk"] = SystemColors.HighlightTextBrush;
+            resources["Hero"] = SystemColors.WindowBrush;
+            resources["OnHero"] = SystemColors.WindowTextBrush;
             return;
         }
-        resources["Bg"] = Solid(dark ? "#202124" : "#F7F8FA");
-        resources["Card"] = Solid(dark ? "#2B2D31" : "#FFFFFF");
-        resources["ChipFill"] = Solid(dark ? "#34363B" : "#ECEEF2");
-        resources["ChipHover"] = Solid(dark ? "#42454B" : "#DEE2E9");
-        resources["Line"] = Solid(dark ? "#3C3F45" : "#DDE0E6");
-        resources["Text"] = Solid(dark ? "#F3F4F6" : "#14181F");
-        resources["Muted"] = Solid(dark ? "#B4B9C2" : "#565E6C");
-        resources["Accent"] = new LinearGradientBrush(Rgb("#12856A"), Rgb("#2468CF"), new Point(0, 0), new Point(1, 1));
-        resources["OnAccent"] = Brushes.White;
+        // Every text/background pair below is at least 4.5:1 in both themes.
+        var light = new[] { "#F1ECFC", "#FFFFFF", "#DDD5EE", "#17131F", "#58516B", "#17131F", "#FFFFFF", "#D8C3F7", "#17131F", "#ECE6FD", "#4B32C3",
+                            "#FDEBB0", "#FBD8C8", "#CBEBE1", "#D4E7FC", "#F3D5E4", "#E3D6FA" };
+        var night = new[] { "#15121D", "#221D2F", "#3A3350", "#F5F3FB", "#BEB7D1", "#F5F3FB", "#17131F", "#CDB5F5", "#17131F", "#342A52", "#CBBBFF",
+                            "#473D1E", "#4B3025", "#1E423A", "#203553", "#48273B", "#372A55" };
+        for (var i = 0; i < keys.Length; i++) resources[keys[i]] = Solid((dark ? night : light)[i]);
     }
 
     private static Color Rgb(string hex) => (Color)ColorConverter.ConvertFromString(hex);

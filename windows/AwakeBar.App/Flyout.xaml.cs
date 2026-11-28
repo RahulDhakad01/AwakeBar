@@ -15,6 +15,15 @@ using Border = System.Windows.Controls.Border;
 using MessageBox = System.Windows.MessageBox;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Style = System.Windows.Style;
+using Color = System.Windows.Media.Color;
+using FontFamily = System.Windows.Media.FontFamily;
+using LinearGradientBrush = System.Windows.Media.LinearGradientBrush;
+using SolidColorBrush = System.Windows.Media.SolidColorBrush;
+using Geometry = System.Windows.Media.Geometry;
+using Canvas = System.Windows.Controls.Canvas;
+using DockPanel = System.Windows.Controls.DockPanel;
+using Dock = System.Windows.Controls.Dock;
+using VerticalAlignment = System.Windows.VerticalAlignment;
 
 namespace AwakeBar.App;
 
@@ -30,10 +39,10 @@ public partial class Flyout : Window
     public bool KeepOpen;
     public event Action? QuitRequested;
 
-    private static readonly (string Label, int Minutes, string Name)[] Durations =
+    private static readonly (string Label, string Unit, int Minutes, string Tint, string Name)[] Durations =
     {
-        ("∞", 0, "No time limit"), ("30m", 30, "30 minutes"), ("1h", 60, "1 hour"),
-        ("2h", 120, "2 hours"), ("4h", 240, "4 hours"), ("8h", 480, "8 hours"),
+        ("\u221E", "always", 0, "Lilac", "No time limit"), ("30", "min", 30, "Pink", "30 minutes"), ("1", "hour", 60, "Yellow", "1 hour"),
+        ("2", "hours", 120, "Mint", "2 hours"), ("4", "hours", 240, "Blue", "4 hours"), ("8", "hours", 480, "Peach", "8 hours"),
     };
     private static readonly int[] Thresholds = { 0, 10, 20, 30 };
 
@@ -43,9 +52,13 @@ public partial class Flyout : Window
         _engine = engine;
         var chip = (Style)FindResource("Chip");
 
-        foreach (var (label, minutes, name) in Durations)
+        foreach (var (label, unit, minutes, tint, name) in Durations)
         {
-            var button = new RadioButton { Content = label, Style = chip, GroupName = "duration", FontWeight = FontWeights.SemiBold };
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = unit, FontSize = 9.5, HorizontalAlignment = HorizontalAlignment.Center });
+            var button = new RadioButton { Content = content, Style = chip, GroupName = "duration", MinHeight = 48 };
+            button.SetResourceReference(BackgroundProperty, tint);
             AutomationProperties.SetName(button, name);
             button.Checked += (_, _) => Act(() => _engine.DurationMinutes = minutes);
             _durations[minutes] = button;
@@ -61,9 +74,10 @@ public partial class Flyout : Window
         {
             if ((mode == ScreenMode.Dim && !engine.CanDim) || (mode == ScreenMode.Off && !engine.CanTurnScreenOff)) continue;
             var content = new StackPanel();
-            content.Children.Add(new TextBlock { Text = glyph, FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center });
             content.Children.Add(new TextBlock { Text = mode.ToString(), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center });
-            var button = new RadioButton { Content = content, Style = chip, GroupName = "mode", MinHeight = 48 };
+            var button = new RadioButton { Content = content, Style = chip, GroupName = "mode", MinHeight = 54, Margin = new Thickness(3, 0, 3, 0) };
+            button.SetResourceReference(BackgroundProperty, mode switch { ScreenMode.Normal => "Yellow", ScreenMode.Dim => "Blue", ScreenMode.Black => "Lilac", _ => "Mint" });
             AutomationProperties.SetName(button, "Screen " + mode);
             button.Checked += (_, _) => Act(() => _engine.SetMode(mode));
             _modes[mode] = button;
@@ -72,7 +86,8 @@ public partial class Flyout : Window
 
         foreach (var t in Thresholds)
         {
-            var button = new RadioButton { Content = t == 0 ? "Off" : $"{t}%", Style = chip, GroupName = "battery", MinHeight = 26, FontSize = 11 };
+            var button = new RadioButton { Content = t == 0 ? "Off" : $"{t}%", Style = chip, GroupName = "battery", MinHeight = 26, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 2, 0) };
+            button.SetResourceReference(BackgroundProperty, "IconTile");
             AutomationProperties.SetName(button, t == 0 ? "Battery guard off" : $"Battery guard: stop below {t} percent");
             button.Checked += (_, _) => Act(() => _engine.BatteryThreshold = t);
             _thresholds[t] = button;
@@ -129,11 +144,11 @@ public partial class Flyout : Window
         {
             var on = _engine.IsAwake;
             StatusText.Text = on ? "● Awake" : "○ Sleep allowed";
-            HeroTitle.Text = on ? "Staying awake" : "Keep PC awake";
+            HeroTitle.Text = on ? "Staying\nawake" : "Keep your\nPC awake";
             HeroSubtitle.Text = on ? _engine.RemainingText ?? "Until you turn it off" : "Off: sleeps normally";
-            Hero.SetResourceReference(Border.BackgroundProperty, on ? "Accent" : "Card");
+            Hero.SetResourceReference(Border.BackgroundProperty, on ? "Hero" : "Card");
             foreach (var text in new[] { HeroTitle, HeroSubtitle })
-                text.SetResourceReference(TextBlock.ForegroundProperty, on ? "OnAccent" : "Text");
+                text.SetResourceReference(TextBlock.ForegroundProperty, on ? "OnHero" : "Text");
             AwakeSwitch.IsChecked = on;
 
             if (_durations.TryGetValue(_engine.DurationMinutes, out var d)) d.IsChecked = true;
@@ -168,7 +183,7 @@ public partial class Flyout : Window
     private void BuildAbout()
     {
         AboutPage.Children.Clear();
-        Paragraph("Keeps your Windows PC awake so long tasks keep running and you can reach it remotely, and lets you dim or blacken the screen.");
+        AboutPage.Children.Add(IntroCard());
         Section("What each control does",
             ("Keep PC awake", "Stops Windows sleeping from inactivity."),
             ("Keep awake for", "Turns itself off after the chosen time, or never."),
@@ -196,24 +211,79 @@ public partial class Flyout : Window
             : _engine.Events.Take(12).Select(x => (x.Time.ToString("t"), x.Text)).ToArray());
     }
 
-    private void Paragraph(string text) => AboutPage.Children.Add(new TextBlock { Text = text, Margin = new Thickness(2, 0, 2, 4) });
+    private static readonly Dictionary<string, string> Icons = new()
+    {
+        ["Keep PC awake"] = "\uE945", ["Keep awake for"] = "\uE823", ["Screen: Dim"] = "\uE793", ["Screen: Black"] = "\uE708",
+        ["Screen: Off"] = "\uE7F4", ["Lid closed"] = "\uE7F8", ["Battery guard"] = "\uE83E", ["Battery"] = "\uE83E",
+        ["Power button and Sleep"] = "\uE7E8", ["Not a lock"] = "\uE72E", ["Heat"] = "\uE9CA", ["Work PCs"] = "\uE821",
+        ["No network"] = "\uEB5E", ["Stored on this PC"] = "\uEDA2", ["No administrator rights"] = "\uEA18",
+        ["Icon missing"] = "\uE897", ["PC still sleeps"] = "\uE897", ["Lid setting looks wrong"] = "\uE897",
+    };
+
+    private static TextBlock Words(string text, double size, string colour, bool bold = false)
+    {
+        var block = new TextBlock { Text = text, FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal };
+        block.SetResourceReference(TextBlock.ForegroundProperty, colour);
+        return block;
+    }
+
+    private static Border Rounded(UIElement child, double radius, Thickness padding)
+    {
+        var card = new Border { Child = child, CornerRadius = new CornerRadius(radius), Padding = padding, Focusable = false };
+        card.SetResourceReference(Border.BackgroundProperty, "Card");
+        return card;
+    }
+
+    /// <summary>A small drawn laptop and a short description.</summary>
+    private static Border IntroCard()
+    {
+        var wave = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M -4,42 C 30,6 52,54 96,18"), StrokeThickness = 6,
+            Stroke = new SolidColorBrush(Color.FromRgb(0xCD, 0xB5, 0xF5)),
+        };
+        var screen = new Border
+        {
+            Width = 100, Height = 66, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(Color.FromRgb(0x17, 0x13, 0x1F)),
+            Padding = new Thickness(4),
+            Child = new Border
+            {
+                ClipToBounds = true, CornerRadius = new CornerRadius(3),
+                Background = new LinearGradientBrush(Color.FromRgb(0x2A, 0x14, 0x59), Color.FromRgb(0x6C, 0x3F, 0xD1), 90),
+                Child = new Canvas { Children = { wave }, ClipToBounds = true },
+            },
+        };
+        var keyboard = new Border { Width = 124, Height = 7, CornerRadius = new CornerRadius(1, 1, 5, 5), Background = new SolidColorBrush(Color.FromRgb(0x9A, 0x93, 0xAD)) };
+        var stack = new StackPanel { Children = { screen, keyboard } };
+        var title = Words("What is AwakeBar?", 17, "Text", bold: true);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.Margin = new Thickness(0, 10, 0, 4);
+        var body = Words("Keeps your Windows PC awake so long tasks keep running and you can reach it remotely, and lets you dim or blacken the screen.", 12, "Muted");
+        body.TextAlignment = TextAlignment.Center;
+        stack.Children.Add(title);
+        stack.Children.Add(body);
+        return Rounded(stack, 22, new Thickness(14));
+    }
 
     private void Section(string title, params (string Heading, string Body)[] rows)
     {
-        var heading = new TextBlock { Text = title.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 10, 0, 5) };
-        heading.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        var heading = Words(title, 15, "Text", bold: true);
+        heading.Margin = new Thickness(2, 12, 0, 7);
         AboutPage.Children.Add(heading);
-        var stack = new StackPanel();
+        var list = new StackPanel();
         foreach (var (name, body) in rows)
         {
-            stack.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(0, 5, 0, 0) });
-            var detail = new TextBlock { Text = body, FontSize = 12, Margin = new Thickness(0, 1, 0, 3) };
-            detail.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            stack.Children.Add(detail);
+            var glyph = Words(Icons.TryGetValue(name, out var g) ? g : "\uE81C", 15, "Icon");
+            glyph.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            var tile = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(10), Child = glyph, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+            tile.SetResourceReference(Border.BackgroundProperty, "IconTile");
+            DockPanel.SetDock(tile, Dock.Left);
+            var words = new StackPanel { Children = { Words(name, 12.5, "Text", bold: true), Words(body, 12, "Muted") } };
+            list.Children.Add(new DockPanel { Children = { tile, words }, Margin = new Thickness(0, 7, 0, 7) });
         }
-        var card = new Border { Child = stack, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 3, 12, 5), Focusable = false };
-        card.SetResourceReference(Border.BackgroundProperty, "Card");
-        AboutPage.Children.Add(card);
+        AboutPage.Children.Add(Rounded(list, 20, new Thickness(12, 3, 12, 3)));
     }
 
     public void HideFlyout()

@@ -44,7 +44,7 @@ internal sealed class TrayIcon : IDisposable
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.ScaleTransform(size / 32f, size / 32f);
             // A filled, coloured badge reads on both light and dark taskbars.
-            using var back = new SolidBrush(awake ? Color.FromArgb(18, 150, 118) : Color.FromArgb(96, 104, 118));
+            using var back = new SolidBrush(awake ? Color.FromArgb(108, 72, 214) : Color.FromArgb(96, 104, 118));
             g.FillEllipse(back, 0, 0, 31, 31);
             using var white = new SolidBrush(Color.White);
             using var pen = new Pen(Color.White, 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };

@@ -5,7 +5,7 @@
     <Setter Property="Control.Template">
       <Setter.Value>
         <ControlTemplate>
-          <Rectangle Margin="-3" RadiusX="11" RadiusY="11" StrokeThickness="2" Stroke="{DynamicResource Text}"/>
+          <Rectangle Margin="-3" RadiusX="16" RadiusY="16" StrokeThickness="2" Stroke="{DynamicResource Text}"/>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
@@ -15,29 +15,27 @@
     <Setter Property="TextWrapping" Value="Wrap"/>
   </Style>
 
-  <!-- Chips and tiles: radio buttons, so keyboard and screen readers understand "one of many". -->
+  <!-- Pastel pill; the selected one turns solid ink. Radio buttons, so keyboard and screen readers understand them. -->
   <Style x:Key="Chip" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="Background" Value="{DynamicResource Card}"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Margin" Value="2,0"/>
-    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="MinHeight" Value="30"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border x:Name="B" CornerRadius="9" Background="{DynamicResource ChipFill}" Padding="4">
+          <Border x:Name="B" CornerRadius="15" Background="{TemplateBinding Background}" BorderThickness="1.5" BorderBrush="Transparent" Padding="2">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="B" Property="Background" Value="{DynamicResource ChipHover}"/>
+              <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Muted}"/>
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="B" Property="Background" Value="{DynamicResource Accent}"/>
-              <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="B" Property="Opacity" Value="0.4"/>
+              <Setter TargetName="B" Property="Background" Value="{DynamicResource Ink}"/>
+              <Setter Property="Foreground" Value="{DynamicResource OnInk}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -46,7 +44,10 @@
   </Style>
 
   <Style x:Key="Tab" TargetType="RadioButton" BasedOn="{StaticResource Chip}">
-    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="MinWidth" Value="92"/>
+    <Setter Property="FontWeight" Value="Bold"/>
     <Setter Property="FontSize" Value="12"/>
   </Style>
 
@@ -56,16 +57,16 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="CheckBox">
-          <Border x:Name="Track" Width="42" Height="22" CornerRadius="11" Background="{DynamicResource ChipFill}"
+          <Border x:Name="Track" Width="42" Height="22" CornerRadius="11" Background="{DynamicResource IconTile}"
                   BorderThickness="1" BorderBrush="{DynamicResource Muted}">
             <Ellipse x:Name="Knob" Width="14" Height="14" Margin="3,0" HorizontalAlignment="Left" Fill="{DynamicResource Muted}"/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="Track" Property="Background" Value="{DynamicResource Accent}"/>
-              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource OnAccent}"/>
+              <Setter TargetName="Track" Property="Background" Value="{DynamicResource Ink}"/>
+              <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Ink}"/>
               <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-              <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccent}"/>
+              <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnInk}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter TargetName="Track" Property="Opacity" Value="0.4"/>
@@ -76,20 +77,68 @@
     </Setter>
   </Style>
 
+  <!-- The big round power button. -->
+  <Style x:Key="Power" TargetType="CheckBox">
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Grid Width="56" Height="56">
+            <Ellipse x:Name="Disc" Fill="#17131F"/>
+            <TextBlock x:Name="Glyph" Text="&#xE7E8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22"
+                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="False">
+              <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource Ink}"/>
+              <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource OnInk}"/>
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Disc" Property="Opacity" Value="0.85"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="Link" TargetType="Button">
-    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Icon}"/>
     <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="Bold"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="B" Background="Transparent" CornerRadius="6" Padding="6,4">
+          <Border x:Name="B" Background="Transparent" CornerRadius="10" Padding="6,4">
             <ContentPresenter/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="B" Property="Background" Value="{DynamicResource ChipHover}"/>
+              <Setter TargetName="B" Property="Background" Value="{DynamicResource IconTile}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="Round" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Width="36" Height="36">
+            <Ellipse x:Name="Disc" Fill="{DynamicResource Card}" StrokeThickness="1.5"/>
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Disc" Property="Stroke" Value="{DynamicResource Muted}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
