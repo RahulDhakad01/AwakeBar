@@ -1,5 +1,7 @@
 # AwakeBar
 
+**[Download the latest release](https://github.com/RahulDhakad01/AwakeBar/releases/latest)** — macOS: `AwakeBar-1.0.0.dmg` · Windows (beta): `AwakeBar-Setup-1.0.0.exe`
+
 A small macOS menu-bar app that keeps your Mac awake and reachable (e.g. to use an AI coding tool or another app from your phone), with Normal / Dim / Black / Off screen modes.
 
 - **Requires:** macOS 13+, Apple Silicon (M1–M5) or Intel. Universal binary.
@@ -10,4 +12,4 @@ A small macOS menu-bar app that keeps your Mac awake and reachable (e.g. to use 
 See `docs/SECURITY.md` and `docs/CHECKLIST.md`.
 
 ## Windows
-A Windows beta lives in [`windows/`](windows/README.md).
+The Windows version (beta) lives in [`windows/`](windows/README.md).

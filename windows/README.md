@@ -3,7 +3,7 @@
 Windows 10 (1809) or later, 64-bit. Not yet tested on a physical laptop.
 
 ## Install
-1. Download `AwakeBar-Setup-1.0.0.exe` from this repository's Releases page (until a release is published, from the latest "Windows build" run under Actions).
+1. Download `AwakeBar-Setup-1.0.0.exe` from the [Releases page](https://github.com/RahulDhakad01/AwakeBar/releases/latest).
 2. Run it. The installer is not code-signed yet, so Windows may show "Windows protected your PC": choose **More info**, then **Run anyway**. Only do this if you downloaded it from this repository.
 3. No administrator rights are needed. AwakeBar appears next to the clock (or under the **^** arrow).
 

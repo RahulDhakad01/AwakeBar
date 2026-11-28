@@ -1,6 +1,6 @@
 # Install AwakeBar (free)
 
-> macOS release files are not uploaded yet, so the download links below work only after a Mac release is published. Windows: see [windows/README.md](../windows/README.md).
+Windows? See [windows/README.md](../windows/README.md).
 
 **Requires:** macOS 13 or later · Apple Silicon (M1–M5) or Intel · no account, no payment.
 
