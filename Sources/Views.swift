@@ -3,121 +3,30 @@ import SwiftUI
 let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "dev"
 let appBuild = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0"
 
-// MARK: - Design tokens (soft lavender, pastel tiles, ink selection) for light and dark
-extension NSColor {
-    convenience init(hex: UInt32) {
-        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-    }
-}
-extension Color {
-    static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(nsColor: NSColor(name: nil) { a in NSColor(hex: a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light) })
-    }
-}
-enum Theme {
-    static let bg = Color.dyn(0xF2F2F7, 0x1C1C1E)           // Apple grouped background
-    static let card = Color.dyn(0xFFFFFF, 0x2C2C2E)         // secondary grouped background
-    static let fill = Color.dyn(0xE9E9EE, 0x3A3A3C)         // unselected pill
-    static let text = Color(nsColor: .labelColor)
-    static let muted = Color(nsColor: .secondaryLabelColor)
-    static let separator = Color(nsColor: .separatorColor)
-    static let accent = Color(nsColor: .systemBlue)
-    static let onAccent = Color.white
-}
-
-extension Font {
-    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .rounded) }
-}
-
-/// Pastel pill / tile; the selected one turns solid ink.
-struct Pill: View {
-    let title: String
-    var sub: String? = nil
-    var symbol: String? = nil
-    var tint: Color = Theme.text
-    var fill: Color = Theme.fill
-    var height: CGFloat = 46
-    var a11y: String? = nil
-    let selected: Bool
-    let action: () -> Void
-    @State private var hover = false
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 2) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundColor(selected ? Theme.onAccent : tint) }
-                Text(title).font(.ui(symbol == nil && sub != nil ? 15 : 11.5, .bold)).lineLimit(1).minimumScaleFactor(0.75)
-                if let sub { Text(sub).font(.ui(9.5, .medium)) }
-            }
-            .frame(maxWidth: .infinity, minHeight: height)
-            .foregroundColor(selected ? Theme.onAccent : Theme.text)
-            .background(RoundedRectangle(cornerRadius: min(10, height / 2), style: .continuous).fill(selected ? Theme.accent : fill))
-            .overlay(RoundedRectangle(cornerRadius: min(10, height / 2), style: .continuous)
-                .strokeBorder(Theme.text.opacity(hover && !selected ? 0.3 : 0), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.14), value: selected)
-        .accessibilityLabel(a11y ?? title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-struct IconTile: View {
-    let symbol: String
-    var size: CGFloat = 28
-    var color: Color = Color(nsColor: .systemBlue)
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.47, weight: .semibold))
-            .foregroundColor(.white)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(color))
-            .accessibilityHidden(true)
-    }
-}
-
-extension View {
-    func card(_ radius: CGFloat = 12) -> some View {
-        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
-    }
-}
-
+// MARK: - Menu-bar panel, in the style of macOS's own Wi-Fi / Sound / Weather panels
 struct HeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
 }
-extension View {
-    func measureHeight() -> some View {
-        background(GeometryReader { g in Color.clear.preference(key: HeightKey.self, value: g.size.height) })
-    }
-}
-
-enum Tab: String, CaseIterable, Identifiable { case controls = "Home", about = "About"; var id: String { rawValue } }
 
 struct PopoverRoot: View {
     @ObservedObject var engine: AwakeEngine
-    @State private var tab: Tab = .controls
     var height: CGFloat = PopoverRoot.fittingHeight()
-    var startTab: Tab? = nil
     /// Called with the height the content needs (never more than `height`).
     var onHeight: ((CGFloat) -> Void)? = nil
+    var onAbout: () -> Void = {}
     @State private var fitted: CGFloat?
 
-    static let width: CGFloat = 300
+    static let width: CGFloat = 290
     static func fittingHeight() -> CGFloat {
         let avail = (NSScreen.screens.first?.visibleFrame.height ?? 700) - 24
-        return max(360, min(612, avail))
+        return max(320, min(640, avail))
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header.measureHeight()
-            ScrollView(.vertical, showsIndicators: false) {
-                Group { if tab == .controls { MainView(engine: engine) } else { AboutView(engine: engine) } }
-                    .padding(.horizontal, 14).padding(.bottom, 2)
-                    .measureHeight()
-            }
-            navBar.measureHeight()
+        ScrollView(.vertical, showsIndicators: false) {
+            MainView(engine: engine, onAbout: onAbout)
+                .background(GeometryReader { g in Color.clear.preference(key: HeightKey.self, value: g.size.height) })
         }
         .frame(width: Self.width, height: fitted ?? height)
         .onPreferenceChange(HeightKey.self) { total in
@@ -125,214 +34,186 @@ struct PopoverRoot: View {
             let wanted = min(ceil(total), height)
             if fitted != wanted { fitted = wanted; onHeight?(wanted) }
         }
-        .foregroundColor(Theme.text)
-        .background(Theme.bg)
-        .onAppear { if let t = startTab { tab = t } }
     }
+}
 
-    var header: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "cup.and.saucer.fill").font(.system(size: 16, weight: .semibold)).foregroundColor(.white)
-                .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.accent)).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("AwakeBar").font(.ui(16, .bold))
-                HStack(spacing: 5) {
-                    Circle().fill(engine.isAwake ? Color(nsColor: .systemGreen) : Color(nsColor: .systemGray)).frame(width: 7, height: 7)
-                    Text(engine.isAwake ? "Awake" : "Sleep allowed").font(.ui(11, .medium)).foregroundColor(Theme.muted)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            Spacer()
-            Button { NSApp.terminate(nil) } label: {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundColor(Theme.muted)
-                    .frame(width: 26, height: 26).background(Circle().fill(Theme.fill))
-            }
-            .buttonStyle(.plain).keyboardShortcut("q").help("Quit AwakeBar").accessibilityLabel("Quit AwakeBar")
+/// A clickable line that highlights like a system menu item.
+struct MenuLine<Content: View>: View {
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            content()
+                .padding(.horizontal, 9).padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(hover ? 0.09 : 0)))
+                .contentShape(Rectangle())
         }
-        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
-    }
-
-    var navBar: some View {
-        HStack(spacing: 4) {
-            ForEach(Tab.allCases) { t in
-                Button { tab = t } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: t == .controls ? "house.fill" : "info.circle.fill")
-                        Text(t.rawValue)
-                    }
-                    .font(.ui(12, .bold))
-                    .padding(.horizontal, 18).padding(.vertical, 6)
-                    .foregroundColor(tab == t ? Theme.onAccent : Theme.text)
-                    .background(Capsule().fill(tab == t ? Theme.accent : Color.clear))
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == t ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Capsule().fill(Theme.card))
-        .shadow(color: .black.opacity(0.10), radius: 5, y: 1)
-        .padding(.top, 10).padding(.bottom, 10)
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .padding(.horizontal, 5)
     }
 }
 
 struct MainView: View {
     @ObservedObject var engine: AwakeEngine
-    private let durations: [(String, String, Int, String)] = [
-        ("∞", "always", 0, "No time limit"), ("30", "min", 30, "30 minutes"), ("1", "hour", 60, "1 hour"),
-        ("2", "hours", 120, "2 hours"), ("4", "hours", 240, "4 hours"), ("8", "hours", 480, "8 hours")]
-    private let modeTints: [Color] = [Color(nsColor: .systemOrange), Color(nsColor: .systemBlue), Color(nsColor: .systemIndigo), Color(nsColor: .systemTeal)]
+    var onAbout: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            if let msg = engine.message { banner(msg, dismiss: { engine.message = nil }) }
+        VStack(alignment: .leading, spacing: 2) {
+            header
+            if let msg = engine.message { notice(msg, dismiss: { engine.message = nil }) }
             if engine.lidModeOn && !engine.isAwake {
-                banner("Lid-closed mode is still ON, so your Mac won't sleep when closed.", dismiss: nil)
+                notice("Lid-closed mode is still on, so your Mac won't sleep when closed.", dismiss: nil)
             }
             if engine.showWelcome { welcome }
-            hero
-            title("Keep awake for")
-            HStack(spacing: 5) {
-                ForEach(durations, id: \.2) { big, small, minutes, name in
-                    Pill(title: big, sub: small, fill: Theme.card, height: 44, a11y: name, selected: engine.durationMinutes == minutes) {
-                        engine.durationMinutes = minutes
-                    }
-                }
+
+            separator
+            sectionTitle("Keep Awake For")
+            Picker("Keep awake for", selection: $engine.durationMinutes) {
+                Text("∞").tag(0); Text("30m").tag(30); Text("1h").tag(60); Text("2h").tag(120); Text("4h").tag(240); Text("8h").tag(480)
             }
-            title("Screen")
-            HStack(spacing: 6) {
-                ForEach(ScreenMode.allCases) { m in
-                    Pill(title: m.title, symbol: m.symbol, tint: modeTints[m.rawValue], fill: Theme.card, height: 50, a11y: "Screen \(m.title)", selected: engine.mode == m) {
-                        engine.setMode(m)
-                    }
-                }
-            }
-            Text(engine.hasBuiltinDisplay ? engine.mode.blurb : "No built-in display found, so Dim has no effect. Black still works.")
-                .font(.ui(11)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 12)
+
+            separator
+            sectionTitle("Screen")
+            ForEach(ScreenMode.allCases) { modeRow($0) }
+            if !engine.hasBuiltinDisplay { caption("No built-in display found, so Dim has no effect.") }
             if engine.mode != .normal {
-                Text("If the screen wakes itself").font(.ui(11, .semibold))
-                HStack(spacing: 5) {
-                    ForEach(WakeBehavior.allCases) { b in
-                        Pill(title: b.title, fill: Theme.card, height: 28, selected: engine.wakeBehavior == b) { engine.wakeBehavior = b }
+                line("If the Screen Wakes Itself", nil) {
+                    Picker("When the screen wakes by itself", selection: $engine.wakeBehavior) {
+                        ForEach(WakeBehavior.allCases) { Text($0.title).tag($0) }
                     }
+                    .labelsHidden().controlSize(.small).fixedSize()
                 }
+                .padding(.top, 3)
             }
-            VStack(spacing: 0) {
-                row("laptopcomputer", .systemIndigo, "Lid closed", engine.lidBusy ? "Waiting for your password…" : "Asks password") {
-                    toggle("Stay awake with lid closed", Binding(get: { engine.lidModeOn }, set: { engine.setLidMode($0) }))
-                        .disabled(engine.lidBusy)
-                }
-                Divider().padding(.leading, 48)
-                row("battery.100.bolt", .systemGreen, "Battery guard", nil) {
-                    HStack(spacing: 3) {
-                        ForEach([0, 10, 20, 30], id: \.self) { level in
-                            Pill(title: level == 0 ? "Off" : "\(level)%", height: 24,
-                                 a11y: level == 0 ? "Battery guard off" : "Stop below \(level) percent", selected: engine.batteryThreshold == level) {
-                                engine.batteryThreshold = level
-                            }
-                        }
-                    }
-                    .frame(width: 122)
-                }
-                Divider().padding(.leading, 48)
-                row("arrow.right.circle.fill", .systemGray, "Open at login", nil) {
-                    toggle("Open at login", Binding(get: { engine.launchAtLogin }, set: { engine.setLaunchAtLogin($0) }))
-                }
+
+            separator
+            line("Stay Awake with Lid Closed", engine.lidBusy ? "Waiting for your password…" : "Requires password") {
+                toggle("Stay awake with lid closed", Binding(get: { engine.lidModeOn }, set: { engine.setLidMode($0) }))
+                    .disabled(engine.lidBusy)
             }
-            .card()
+            line("Battery Guard", nil) {
+                Picker("Battery guard: stop when unplugged and below", selection: $engine.batteryThreshold) {
+                    Text("Off").tag(0); Text("Below 10%").tag(10); Text("Below 20%").tag(20); Text("Below 30%").tag(30)
+                }
+                .labelsHidden().controlSize(.small).fixedSize()
+            }
+            line("Open at Login", nil) {
+                toggle("Open at login", Binding(get: { engine.launchAtLogin }, set: { engine.setLaunchAtLogin($0) }))
+            }
+
+            separator
+            MenuLine(action: onAbout) { Text("About AwakeBar…").font(.system(size: 13)) }
+            MenuLine(action: { NSApp.terminate(nil) }) {
+                HStack { Text("Quit AwakeBar"); Spacer(); Text("⌘Q").foregroundStyle(.secondary) }.font(.system(size: 13))
+            }
+            .keyboardShortcut("q")
         }
+        .padding(.top, 10).padding(.bottom, 6)
+        .frame(width: PopoverRoot.width)
     }
 
-    var hero: some View {
-        let on = engine.isAwake
-        return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(on ? "Staying\nawake" : "Keep your\nMac awake").font(.ui(18, .bold)).fixedSize(horizontal: false, vertical: true)
+    var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("AwakeBar").font(.system(size: 13, weight: .bold))
                 TimelineView(.periodic(from: .now, by: 15)) { _ in
-                    Text(on ? (engine.remainingText ?? "Until you turn it off") : "Off — sleeps normally").font(.ui(11.5, .medium))
+                    Text(engine.isAwake ? "Awake · " + (engine.remainingText ?? "until you turn it off") : "Off · Mac sleeps normally")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
-            .foregroundColor(Theme.text)
-            Spacer(minLength: 4)
-            Button { engine.setAwake(!on) } label: {
-                Image(systemName: "power").font(.system(size: 21, weight: .bold))
-                    .foregroundColor(on ? .white : Theme.muted)
-                    .frame(width: 50, height: 50)
-                    .background(Circle().fill(on ? Color(nsColor: .systemGreen) : Theme.fill))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(on ? "Turn keep awake off" : "Turn keep awake on")
+            Spacer()
+            Toggle("Keep Mac awake", isOn: Binding(get: { engine.isAwake }, set: { engine.setAwake($0) }))
+                .labelsHidden().toggleStyle(.switch)
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .card(14)
-        .animation(.easeOut(duration: 0.18), value: on)
+        .padding(.horizontal, 14)
+    }
+
+    func modeRow(_ m: ScreenMode) -> some View {
+        let selected = engine.mode == m
+        let note = ["", "Very low", "Click to exit", "Mac keeps running"][m.rawValue]
+        return MenuLine(action: { engine.setMode(m) }) {
+            HStack(spacing: 9) {
+                Image(systemName: m.symbol).font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(selected ? Color.white : Color.primary)
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(selected ? Color(nsColor: .systemBlue) : Color.primary.opacity(0.09)))
+                Text(m.title).font(.system(size: 13))
+                Spacer()
+                Text(note).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+        }
+        .help(m.blurb)
+        .accessibilityLabel("Screen \(m.title)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     var welcome: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
+            separator
             HStack {
-                Text("Welcome 👋").font(.ui(13, .bold))
+                Text("Welcome").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Button("Got it") { engine.dismissWelcome() }.buttonStyle(.plain).font(.ui(12, .bold)).foregroundColor(Theme.accent)
+                Button("Got It") { engine.dismissWelcome() }.controlSize(.small)
             }
-            Text("No special permissions needed. Your password is asked only for lid-closed mode. Tap the round button to start.")
-                .font(.ui(11)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            caption("No special permissions needed. Your password is asked only for lid-closed mode.")
         }
-        .padding(12).card()
+    }
+
+    var separator: some View { Divider().padding(.horizontal, 14).padding(.vertical, 5) }
+
+    func sectionTitle(_ t: String) -> some View {
+        Text(t).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 14).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
+    }
+
+    func caption(_ t: String) -> some View {
+        Text(t).font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 14).fixedSize(horizontal: false, vertical: true)
     }
 
     func toggle(_ label: String, _ value: Binding<Bool>) -> some View {
-        Toggle(label, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Color(nsColor: .systemGreen))
+        Toggle(label, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.mini)
     }
 
-    func row<T: View>(_ symbol: String, _ color: NSColor, _ name: String, _ caption: String?, @ViewBuilder trailing: () -> T) -> some View {
-        HStack(spacing: 10) {
-            IconTile(symbol: symbol, color: Color(nsColor: color))
+    func line<T: View>(_ name: String, _ note: String?, @ViewBuilder trailing: () -> T) -> some View {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(name).font(.ui(12.5, .semibold)).lineLimit(1).fixedSize()
-                if let caption { Text(caption).font(.ui(10)).foregroundColor(Theme.muted).lineLimit(1) }
+                Text(name).font(.system(size: 13))
+                if let note { Text(note).font(.system(size: 11)).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 4)
             trailing()
         }
-        .padding(.vertical, 8).padding(.horizontal, 10)
+        .padding(.horizontal, 14).padding(.vertical, 3)
     }
 
-    func title(_ t: String) -> some View {
-        Text(t).font(.ui(13, .bold)).padding(.leading, 2).padding(.top, 4).padding(.bottom, -2).accessibilityAddTraits(.isHeader)
-    }
-
-    func banner(_ text: String, dismiss: (() -> Void)?) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-            Text(text).font(.ui(11, .medium)).fixedSize(horizontal: false, vertical: true)
+    func notice(_ text: String, dismiss: (() -> Void)?) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(nsColor: .systemOrange))
+            Text(text).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if let dismiss { Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Dismiss") }
         }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .systemOrange).opacity(0.18)))
+        .padding(.horizontal, 14).padding(.top, 6)
     }
 }
 
-/// Small drawn laptop for the About card (no image files needed).
+/// Small drawn laptop for the About window (no image files needed).
 struct LaptopArt: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: NSColor(hex: 0x17131F)))
-                ZStack {
-                    LinearGradient(colors: [Color(nsColor: NSColor(hex: 0x2A1459)), Color(nsColor: NSColor(hex: 0x6C3FD1))], startPoint: .top, endPoint: .bottom)
-                    Path { p in
-                        p.move(to: CGPoint(x: -4, y: 38))
-                        p.addCurve(to: CGPoint(x: 84, y: 16), control1: CGPoint(x: 28, y: 6), control2: CGPoint(x: 46, y: 48))
-                    }
-                    .stroke(Color(nsColor: NSColor(hex: 0xCDB5F5)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous)).padding(3)
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.black)
+                LinearGradient(colors: [Color(red: 0.10, green: 0.20, blue: 0.55), Color(red: 0.35, green: 0.55, blue: 0.95)],
+                               startPoint: .top, endPoint: .bottom)
+                    .clipShape(RoundedRectangle(cornerRadius: 3)).padding(4)
             }
-            .frame(width: 82, height: 54)
-            RoundedRectangle(cornerRadius: 3).fill(Color.dyn(0x9A93AD, 0xA79FBC)).frame(width: 100, height: 6)
+            .frame(width: 112, height: 74)
+            RoundedRectangle(cornerRadius: 3).fill(Color.gray).frame(width: 138, height: 7)
         }
         .accessibilityHidden(true)
     }
@@ -343,14 +224,14 @@ struct AboutView: View {
     @ObservedObject var engine: AwakeEngine
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(spacing: 10) {
+            VStack(spacing: 5) {
                 LaptopArt()
-                Text("What is AwakeBar?").font(.ui(16, .bold))
-                Text("Keeps your MacBook awake and reachable — so you can use an AI coding tool or another app from your phone while the Mac sits on a desk — and lets you dim or blacken the screen to save power.")
-                    .font(.ui(11.5)).foregroundColor(Theme.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Text("Version \(appVersion) (build \(appBuild))").font(.ui(10, .medium)).foregroundColor(Theme.muted)
+                Text("AwakeBar").font(.system(size: 20, weight: .bold)).padding(.top, 4)
+                Text("Version \(appVersion) (build \(appBuild))").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Keeps your Mac awake and reachable — for example while an AI coding tool or another app works and you check in from your phone — and lets you dim or blacken the screen.")
+                    .font(.system(size: 12)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity).padding(14).card()
+            .frame(maxWidth: .infinity)
 
             block("What each control does", [
                 ("Keep Mac awake", "Stops idle sleep. Same mechanism as the built-in `caffeinate` command."),
@@ -405,7 +286,7 @@ struct AboutView: View {
                   ? [("—", "Nothing yet. AwakeBar records when and why it changes state.")]
                   : engine.events.prefix(12).map { (AwakeEngine.clock($0.date), $0.text) })
             Text("Runs on macOS 13 or later, on Apple Silicon (M1–M5) and Intel Macs. Provided as is, without warranty.")
-                .font(.ui(10)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -428,23 +309,27 @@ struct AboutView: View {
     }
 
     func block(_ title: String, _ rows: [(String, String)]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(.ui(14, .bold)).padding(.leading, 2).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true).padding(.leading, 4).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows.indices, id: \.self) { i in
                     HStack(alignment: .top, spacing: 10) {
-                        IconTile(symbol: symbol(for: rows[i].0, in: title), color: tileColor(rows[i].0))
+                        Image(systemName: symbol(for: rows[i].0, in: title))
+                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(tileColor(rows[i].0)))
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
-                            if title != "Using it from your phone" { Text(rows[i].0).font(.ui(12, .bold)) }
-                            Text(.init(rows[i].1)).font(.ui(11)).foregroundColor(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                            if title != "Using it from your phone" { Text(rows[i].0).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true) }
+                            Text(.init(rows[i].1)).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 8).padding(.horizontal, 12)
-                    if i < rows.count - 1 { Divider().padding(.leading, 48) }
+                    .padding(.vertical, 7).padding(.horizontal, 10)
+                    if i < rows.count - 1 { Divider().padding(.leading, 42) }
                 }
             }
-            .card()
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
         }
     }
 }

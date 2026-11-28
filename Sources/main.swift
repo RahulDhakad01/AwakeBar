@@ -5,7 +5,7 @@ import Combine
 struct MainWrap {
     let engine: AwakeEngine
     @MainActor func fittingNatural() -> CGFloat {
-        NSHostingView(rootView: MainView(engine: engine).padding(12).frame(width: 300)).fittingSize.height
+        NSHostingView(rootView: MainView(engine: engine)).fittingSize.height
     }
 }
 
@@ -18,12 +18,31 @@ final class PopupPanel: NSPanel {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let engine = AwakeEngine.shared
     let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    let panel = PopupPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400),
+    let panel = PopupPanel(contentRect: NSRect(x: 0, y: 0, width: 290, height: 400),
                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     let host = NSHostingView(rootView: AnyView(EmptyView()))
     var cancellable: AnyCancellable?
     var titleTimer: Timer?
     var outsideClick: Any?
+    var aboutWindow: NSWindow?
+
+    func showAbout() {
+        hidePanel()
+        if aboutWindow == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 600), styleMask: [.titled, .closable, .fullSizeContentView],
+                             backing: .buffered, defer: false)
+            w.title = "About AwakeBar"
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(rootView: ScrollView { AboutView(engine: engine).padding(18).padding(.top, 8) }
+                .frame(width: 360, height: 600))
+            w.center()
+            aboutWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        aboutWindow?.makeKeyAndOrderFront(nil)
+    }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         // Only one copy at a time.
@@ -41,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fx = NSVisualEffectView()
         fx.material = .popover; fx.state = .active; fx.blendingMode = .behindWindow
         fx.wantsLayer = true
-        fx.layer?.cornerRadius = 14; fx.layer?.masksToBounds = true
+        fx.layer?.cornerRadius = 18; fx.layer?.masksToBounds = true
         fx.layer?.borderWidth = 0.5; fx.layer?.borderColor = NSColor.separatorColor.cgColor
         host.translatesAutoresizingMaskIntoConstraints = false
         fx.addSubview(host)
@@ -65,9 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.refreshLid(); engine.refreshLogin()
         let screen = bw.screen ?? NSScreen.screens.first ?? NSScreen.main!
         let vf = screen.visibleFrame
-        let width: CGFloat = 300
+        let width = PopoverRoot.width
         let top = min(bw.frame.minY - 4, vf.maxY)                       // just under the menu-bar icon
-        let height = max(300, min(612, top - vf.minY - 12))             // never taller than the space below it
+        let height = max(300, min(640, top - vf.minY - 12))             // never taller than the space below it
         var x = bw.frame.midX - width / 2
         x = min(max(x, vf.minX + 8), vf.maxX - width - 8)               // never off the left/right edge
         // The panel shrinks or grows to fit its content; its top edge stays under the menu-bar icon.
@@ -76,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.panel.setFrame(NSRect(x: x, y: top - fitted, width: width, height: fitted), display: true)
                 self?.panel.invalidateShadow()
             }
-        }))
+        }, onAbout: { [weak self] in self?.showAbout() }))
         panel.setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: true)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
@@ -123,13 +142,13 @@ if let i = CommandLine.arguments.firstIndex(of: "--render"), i + 1 < CommandLine
     let e = AwakeEngine(defaults: UserDefaults(suiteName: "local.awakebar.render")!, startTimers: false)
     @MainActor func png(_ v: some View, _ name: String, dark: Bool, height: CGFloat) {
         let host = NSHostingView(rootView: v.background(Color(nsColor: .windowBackgroundColor)))
-        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 290, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
         win.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         win.contentView = host
         win.orderFrontRegardless()
         for _ in 0..<6 { RunLoop.current.run(until: Date().addingTimeInterval(0.15)) }
         let fit = host.fittingSize.height
-        if fit > 100 && fit < height { win.setContentSize(NSSize(width: 300, height: fit)); for _ in 0..<3 { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) } }
+        if fit > 100 && fit < height { win.setContentSize(NSSize(width: 290, height: fit)); for _ in 0..<3 { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) } }
         host.layoutSubtreeIfNeeded()
         if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: rep)
@@ -148,8 +167,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--render"), i + 1 < CommandLine
         e.dismissWelcome(); e.screenOffAction = {}; e.setMode(.off)
         png(PopoverRoot(engine: e, height: h), "main-screenoff-\(t)", dark: dark, height: h)
         e.setMode(.normal)
-        png(PopoverRoot(engine: e, height: h, startTab: .about), "about-\(t)", dark: dark, height: h)
-        png(PopoverRoot(engine: e, height: 1150, startTab: .about), "about-full-\(t)", dark: dark, height: 1150)
+        png(AboutView(engine: e).padding(18).frame(width: 290), "about-\(t)", dark: dark, height: 1400)
     } }
     e.shutdown(); exit(0)
 }

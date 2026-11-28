@@ -21,23 +21,18 @@ internal static class Theme
 
     public static void Apply(ResourceDictionary resources, bool dark)
     {
-        string[] keys = { "Bg", "Card", "Line", "Text", "Muted", "Ink", "OnInk", "Hero", "OnHero", "IconTile", "Icon",
-                          "Yellow", "Peach", "Mint", "Blue", "Pink", "Lilac" };
+        string[] keys = { "Bg", "Card", "Line", "Text", "Muted", "Accent", "OnAccent", "Control", "ControlHover", "Footer" };
         if (HighContrast)
         {
             foreach (var key in keys) resources[key] = SystemColors.WindowBrush;
-            foreach (var key in new[] { "Line", "Text", "Muted", "Icon" }) resources[key] = SystemColors.WindowTextBrush;
-            resources["Ink"] = SystemColors.HighlightBrush;
-            resources["OnInk"] = SystemColors.HighlightTextBrush;
-            resources["Hero"] = SystemColors.WindowBrush;
-            resources["OnHero"] = SystemColors.WindowTextBrush;
+            foreach (var key in new[] { "Line", "Text", "Muted" }) resources[key] = SystemColors.WindowTextBrush;
+            resources["Accent"] = SystemColors.HighlightBrush;
+            resources["OnAccent"] = SystemColors.HighlightTextBrush;
+            resources["ControlHover"] = SystemColors.ControlLightBrush;
             return;
         }
-        // Every text/background pair below is at least 4.5:1 in both themes.
-        var light = new[] { "#F1ECFC", "#FFFFFF", "#DDD5EE", "#17131F", "#58516B", "#17131F", "#FFFFFF", "#D8C3F7", "#17131F", "#ECE6FD", "#4B32C3",
-                            "#FDEBB0", "#FBD8C8", "#CBEBE1", "#D4E7FC", "#F3D5E4", "#E3D6FA" };
-        var night = new[] { "#15121D", "#221D2F", "#3A3350", "#F5F3FB", "#BEB7D1", "#F5F3FB", "#17131F", "#CDB5F5", "#17131F", "#342A52", "#CBBBFF",
-                            "#473D1E", "#4B3025", "#1E423A", "#203553", "#48273B", "#372A55" };
+        var light = new[] { "#F3F3F3", "#FFFFFF", "#E5E5E5", "#1A1A1A", "#5C5C5C", "#0067C0", "#FFFFFF", "#FBFBFB", "#EDEDED", "#EEEEEE" };
+        var night = new[] { "#202020", "#2B2B2B", "#3D3D3D", "#FFFFFF", "#C5C5C5", "#4CC2FF", "#000000", "#333333", "#3E3E3E", "#1C1C1C" };
         for (var i = 0; i < keys.Length; i++) resources[keys[i]] = Solid((dark ? night : light)[i]);
     }
 

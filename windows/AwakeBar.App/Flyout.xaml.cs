@@ -30,9 +30,7 @@ namespace AwakeBar.App;
 public partial class Flyout : Window
 {
     private readonly Engine _engine;
-    private readonly Dictionary<int, RadioButton> _durations = new();
     private readonly Dictionary<ScreenMode, RadioButton> _modes = new();
-    private readonly Dictionary<int, RadioButton> _thresholds = new();
     private bool _refreshing;
     public DateTime LastHidden { get; private set; } = DateTime.MinValue;
     public bool AllowClose;
@@ -66,10 +64,9 @@ public partial class Flyout : Window
         Native.SetWindowPos(handle, new IntPtr(-1), a.Left, a.AtTop ? a.Top : a.Bottom - pixels, a.Width, pixels, 0x0010);
     }
 
-    private static readonly (string Label, string Unit, int Minutes, string Tint, string Name)[] Durations =
+    private static readonly (string Label, int Minutes)[] Durations =
     {
-        ("\u221E", "always", 0, "Lilac", "No time limit"), ("30", "min", 30, "Pink", "30 minutes"), ("1", "hour", 60, "Yellow", "1 hour"),
-        ("2", "hours", 120, "Mint", "2 hours"), ("4", "hours", 240, "Blue", "4 hours"), ("8", "hours", 480, "Peach", "8 hours"),
+        ("No limit", 0), ("30 minutes", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480),
     };
     private static readonly int[] Thresholds = { 0, 10, 20, 30 };
 
@@ -77,20 +74,13 @@ public partial class Flyout : Window
     {
         InitializeComponent();
         _engine = engine;
-        var chip = (Style)FindResource("Chip");
+        var tile = (Style)FindResource("Tile");
 
-        foreach (var (label, unit, minutes, tint, name) in Durations)
+        foreach (var (label, _) in Durations) DurationBox.Items.Add(label);
+        DurationBox.SelectionChanged += (_, _) =>
         {
-            var content = new StackPanel();
-            content.Children.Add(new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-            content.Children.Add(new TextBlock { Text = unit, FontSize = 9.5, HorizontalAlignment = HorizontalAlignment.Center });
-            var button = new RadioButton { Content = content, Style = chip, GroupName = "duration", MinHeight = 48 };
-            button.SetResourceReference(BackgroundProperty, tint);
-            AutomationProperties.SetName(button, name);
-            button.Checked += (_, _) => Act(() => _engine.DurationMinutes = minutes);
-            _durations[minutes] = button;
-            DurationRow.Children.Add(button);
-        }
+            if (DurationBox.SelectedIndex >= 0) Act(() => _engine.DurationMinutes = Durations[DurationBox.SelectedIndex].Minutes);
+        };
 
         // Glyphs from Segoe MDL2 Assets, present on Windows 10 and 11.
         var modes = new (ScreenMode Mode, string Glyph)[]
@@ -100,26 +90,23 @@ public partial class Flyout : Window
         foreach (var (mode, glyph) in modes)
         {
             if ((mode == ScreenMode.Dim && !engine.CanDim) || (mode == ScreenMode.Off && !engine.CanTurnScreenOff)) continue;
-            var content = new StackPanel();
-            content.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center });
-            content.Children.Add(new TextBlock { Text = mode.ToString(), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center });
-            var button = new RadioButton { Content = content, Style = chip, GroupName = "mode", MinHeight = 54, Margin = new Thickness(3, 0, 3, 0) };
-            button.SetResourceReference(BackgroundProperty, mode switch { ScreenMode.Normal => "Yellow", ScreenMode.Dim => "Blue", ScreenMode.Black => "Lilac", _ => "Mint" });
+            var icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16 };
+            var button = new RadioButton { Content = icon, Style = tile, GroupName = "mode" };
             AutomationProperties.SetName(button, "Screen " + mode);
+            button.ToolTip = mode.ToString();
             button.Checked += (_, _) => Act(() => _engine.SetMode(mode));
             _modes[mode] = button;
-            ModeRow.Children.Add(button);
+            var column = new StackPanel();
+            column.Children.Add(button);
+            column.Children.Add(new TextBlock { Text = mode.ToString(), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
+            ModeRow.Children.Add(column);
         }
 
-        foreach (var t in Thresholds)
+        foreach (var t in Thresholds) BatteryBox.Items.Add(t == 0 ? "Off" : $"{t}%");
+        BatteryBox.SelectionChanged += (_, _) =>
         {
-            var button = new RadioButton { Content = t == 0 ? "Off" : $"{t}%", Style = chip, GroupName = "battery", MinHeight = 26, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 2, 0) };
-            button.SetResourceReference(BackgroundProperty, "IconTile");
-            AutomationProperties.SetName(button, t == 0 ? "Battery guard off" : $"Battery guard: stop below {t} percent");
-            button.Checked += (_, _) => Act(() => _engine.BatteryThreshold = t);
-            _thresholds[t] = button;
-            BatteryRow.Children.Add(button);
-        }
+            if (BatteryBox.SelectedIndex >= 0) Act(() => _engine.BatteryThreshold = Thresholds[BatteryBox.SelectedIndex]);
+        };
 
         AwakeSwitch.Click += (_, _) => Act(() => _engine.SetAwake(AwakeSwitch.IsChecked == true));
         LidSwitch.Click += (_, _) => Act(() => _engine.SetLidMode(LidSwitch.IsChecked == true));
@@ -127,13 +114,12 @@ public partial class Flyout : Window
         DismissMessage.Click += (_, _) => { _engine.DismissMessage(); Refresh(); };
         DismissWelcome.Click += (_, _) => { _engine.DismissWelcome(); Refresh(); };
         QuitButton.Click += (_, _) => QuitRequested?.Invoke();
-        ControlsTab.Checked += (_, _) => ShowAbout(false);
-        AboutTab.Checked += (_, _) => ShowAbout(true);
+        AboutButton.Click += (_, _) => ShowAbout(AboutPage.Visibility != Visibility.Visible);
         LidRow.Visibility = engine.HasLid ? Visibility.Visible : Visibility.Collapsed;
         VersionText.Text = "v" + typeof(Flyout).Assembly.GetName().Version?.ToString(3);
 
         PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) HideFlyout(); };
-        Deactivated += (_, _) => { if (!KeepOpen) HideFlyout(); };
+        Deactivated += (_, _) => { if (!KeepOpen && !DurationBox.IsDropDownOpen && !BatteryBox.IsDropDownOpen) HideFlyout(); };
         SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(this).Handle;
@@ -170,15 +156,10 @@ public partial class Flyout : Window
         try
         {
             var on = _engine.IsAwake;
-            StatusText.Text = on ? "● Awake" : "○ Sleep allowed";
-            HeroTitle.Text = on ? "Staying\nawake" : "Keep your\nPC awake";
-            HeroSubtitle.Text = on ? _engine.RemainingText ?? "Until you turn it off" : "Off: sleeps normally";
-            Hero.SetResourceReference(Border.BackgroundProperty, on ? "Hero" : "Card");
-            foreach (var text in new[] { HeroTitle, HeroSubtitle })
-                text.SetResourceReference(TextBlock.ForegroundProperty, on ? "OnHero" : "Text");
+            AwakeStatus.Text = on ? _engine.RemainingText ?? "On until you turn it off" : "Off: your PC sleeps normally";
             AwakeSwitch.IsChecked = on;
 
-            if (_durations.TryGetValue(_engine.DurationMinutes, out var d)) d.IsChecked = true;
+            DurationBox.SelectedIndex = Math.Max(0, Array.FindIndex(Durations, d => d.Minutes == _engine.DurationMinutes));
             if (_modes.TryGetValue(_engine.Mode, out var m)) m.IsChecked = true;
             ModeBlurb.Text = _engine.Mode switch
             {
@@ -188,7 +169,7 @@ public partial class Flyout : Window
                 _ => "Screen stays on at your usual brightness.",
             };
             BatteryNote.Visibility = _engine.OnBattery ? Visibility.Visible : Visibility.Collapsed;
-            if (_thresholds.TryGetValue(_engine.BatteryThreshold, out var level)) level.IsChecked = true;
+            BatteryBox.SelectedIndex = Math.Max(0, Array.IndexOf(Thresholds, _engine.BatteryThreshold));
             LidSwitch.IsChecked = _engine.LidModeOn;
             StartupSwitch.IsChecked = Startup.Enabled && !Startup.BlockedByWindows;
             MessageCard.Visibility = _engine.Message is null ? Visibility.Collapsed : Visibility.Visible;
@@ -202,8 +183,9 @@ public partial class Flyout : Window
 
     public void ShowAbout(bool about)
     {
-        if (about) { BuildAbout(); AboutTab.IsChecked = true; }
-        else ControlsTab.IsChecked = true;
+        if (about) BuildAbout();
+        AboutLabel.Text = about ? "Back" : "About";
+        AboutGlyph.Text = about ? "\uE72B" : "\uE946";
         AboutPage.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
         ControlsPage.Visibility = about ? Visibility.Collapsed : Visibility.Visible;
         Fit();
@@ -258,7 +240,8 @@ public partial class Flyout : Window
 
     private static Border Rounded(UIElement child, double radius, Thickness padding)
     {
-        var card = new Border { Child = child, CornerRadius = new CornerRadius(radius), Padding = padding, Focusable = false };
+        var card = new Border { Child = child, CornerRadius = new CornerRadius(radius), Padding = padding, Focusable = false, BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BorderBrushProperty, "Line");
         card.SetResourceReference(Border.BackgroundProperty, "Card");
         return card;
     }
@@ -269,7 +252,7 @@ public partial class Flyout : Window
         var wave = new System.Windows.Shapes.Path
         {
             Data = Geometry.Parse("M -4,42 C 30,6 52,54 96,18"), StrokeThickness = 6,
-            Stroke = new SolidColorBrush(Color.FromRgb(0xCD, 0xB5, 0xF5)),
+            Stroke = new SolidColorBrush(Color.FromRgb(0x9C, 0xD6, 0xFF)),
         };
         var screen = new Border
         {
@@ -278,7 +261,7 @@ public partial class Flyout : Window
             Child = new Border
             {
                 ClipToBounds = true, CornerRadius = new CornerRadius(3),
-                Background = new LinearGradientBrush(Color.FromRgb(0x2A, 0x14, 0x59), Color.FromRgb(0x6C, 0x3F, 0xD1), 90),
+                Background = new LinearGradientBrush(Color.FromRgb(0x00, 0x2C, 0x6B), Color.FromRgb(0x00, 0x78, 0xD4), 90),
                 Child = new Canvas { Children = { wave }, ClipToBounds = true },
             },
         };
@@ -291,7 +274,7 @@ public partial class Flyout : Window
         body.TextAlignment = TextAlignment.Center;
         stack.Children.Add(title);
         stack.Children.Add(body);
-        return Rounded(stack, 22, new Thickness(14));
+        return Rounded(stack, 8, new Thickness(14));
     }
 
     private void Section(string title, params (string Heading, string Body)[] rows)
@@ -302,17 +285,17 @@ public partial class Flyout : Window
         var list = new StackPanel();
         foreach (var (name, body) in rows)
         {
-            var glyph = Words(Icons.TryGetValue(name, out var g) ? g : "\uE81C", 15, "Icon");
+            var glyph = Words(Icons.TryGetValue(name, out var g) ? g : "\uE81C", 15, "Accent");
             glyph.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
             glyph.HorizontalAlignment = HorizontalAlignment.Center;
             glyph.VerticalAlignment = VerticalAlignment.Center;
-            var tile = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(10), Child = glyph, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
-            tile.SetResourceReference(Border.BackgroundProperty, "IconTile");
+            var tile = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(4), Child = glyph, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+            tile.SetResourceReference(Border.BackgroundProperty, "Bg");
             DockPanel.SetDock(tile, Dock.Left);
             var words = new StackPanel { Children = { Words(name, 12.5, "Text", bold: true), Words(body, 12, "Muted") } };
             list.Children.Add(new DockPanel { Children = { tile, words }, Margin = new Thickness(0, 7, 0, 7) });
         }
-        AboutPage.Children.Add(Rounded(list, 20, new Thickness(12, 3, 12, 3)));
+        AboutPage.Children.Add(Rounded(list, 6, new Thickness(12, 3, 12, 3)));
     }
 
     public void HideFlyout()
