@@ -1,0 +1,13 @@
+.DS_Store
+build/
+dist/
+out/
+/AwakeBar.app/
+*.dmg
+bin/
+obj/
+presentation/
+node_modules/
+.vscode/
+.vs/
+.env

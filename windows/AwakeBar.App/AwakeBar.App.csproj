@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AssemblyName>AwakeBar</AssemblyName>
+    <RootNamespace>AwakeBar.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>AwakeBar</Product>
+    <ApplicationIcon>../assets/awakebar.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
+    <ProjectReference Include="../AwakeBar.Core/AwakeBar.Core.csproj" />
+  </ItemGroup>
+</Project>

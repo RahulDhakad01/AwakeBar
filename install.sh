@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Copies AwakeBar to /Applications and clears the download quarantine flag.
+set -e
+cd "$(dirname "$0")"
+[ -d AwakeBar.app ] || ./build.sh
+pkill -x AwakeBar 2>/dev/null || true
+rm -rf /Applications/AwakeBar.app
+cp -R AwakeBar.app /Applications/
+xattr -dr com.apple.quarantine /Applications/AwakeBar.app 2>/dev/null || true
+open /Applications/AwakeBar.app
+echo "Installed to /Applications/AwakeBar.app"

@@ -1,0 +1,73 @@
+name: Windows build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Unit tests
+        run: dotnet test windows/AwakeBar.Tests -c Release
+      - name: Publish
+        run: dotnet publish windows/AwakeBar.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out/app
+      - name: Self-test on real Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/AwakeBar.exe -ArgumentList '--selftest','--out','out/selftest.txt' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "self-test hung" }
+          Get-Content out/selftest.txt
+          if ($p.ExitCode -ne 0) { throw "self-test failed" }
+      - name: UI screenshots
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/AwakeBar.exe -ArgumentList '--render','out/shots' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "render hung" }
+          if ($p.ExitCode -ne 0) { throw "render failed" }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc windows\installer\AwakeBar.iss
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
+      - name: Install, run, upgrade and uninstall
+        shell: pwsh
+        run: |
+          $setup = (Get-Item out\AwakeBar-Setup-*.exe).FullName
+          $exe = "$env:LOCALAPPDATA\Programs\AwakeBar\AwakeBar.exe"
+          function Install { Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait }
+          Install
+          if (-not (Test-Path $exe)) { throw "not installed" }
+          Start-Process $exe -ArgumentList '--background'; Start-Sleep 6
+          if (-not (Get-Process AwakeBar -ErrorAction SilentlyContinue)) { throw "app did not stay running" }
+          Start-Process $exe; Start-Sleep 3
+          if (@(Get-Process AwakeBar).Count -ne 1) { throw "second copy was not blocked" }
+          Install
+          if (-not (Test-Path $exe)) { throw "upgrade failed" }
+          Start-Process $exe -ArgumentList '--background'; Start-Sleep 4
+          Start-Process "$env:LOCALAPPDATA\Programs\AwakeBar\unins000.exe" -ArgumentList '/VERYSILENT','/NORESTART' -Wait
+          Start-Sleep 6
+          if (Test-Path $exe) { throw "uninstall left the app behind" }
+          if (Get-Process AwakeBar -ErrorAction SilentlyContinue) { throw "app still running after uninstall" }
+          "install, single instance, upgrade and uninstall: OK"
+      - name: Portable zip and checksums
+        shell: pwsh
+        run: |
+          Compress-Archive out\app\AwakeBar.exe out\AwakeBar-portable-x64.zip
+          Get-FileHash out\*.exe, out\*.zip | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content out\SHA256SUMS.txt
+          Get-Content out\SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: awakebar-windows
+          path: |
+            out/*.exe
+            out/*.zip
+            out/*.txt
+            out/shots/*.png
